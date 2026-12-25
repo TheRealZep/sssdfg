@@ -20,6 +20,9 @@ jobs:
           echo "--- .gitmodules ---"
           cat .gitmodules
 
+      - name: Clone libeedle
+        run: git clone https://codeberg.org/Sorunome/libeedle.git netpass/libeedle
+
       - name: Remove flags
         run: sed -i '/C2D_DrawRectSolid(400 - /d' netpass/source/scenes/settings.c netpass/source/scenes/misc_settings.c
 
