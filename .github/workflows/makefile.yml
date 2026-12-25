@@ -35,11 +35,12 @@ jobs:
           tar -xzf bannertool.tar.gz
           install -m 755 bannertool-1.2.3-linux/bannertool /opt/devkitpro/tools/bin/bannertool
 
-      - name: Build modified Citro2D
+            - name: Build modified Citro2D
         run: |
-          CITRO2D_URL=$(grep -oE 'https://[^ )"]+citro2d[^ )"]*' README.md | head -n 1)
-          git clone --recursive "$CITRO2D_URL" /tmp/citro2d
-          make -C /tmp/citro2d install
+          git clone --recursive --branch soru/better-line-break https://github.com/Sorunome/citro2d.git /tmp/citro2d
+          cmake -S /tmp/citro2d -B /tmp/citro2d/build -DCMAKE_TOOLCHAIN_FILE=/opt/devkitpro/cmake/3DS.cmake -DCMAKE_BUILD_TYPE=Release
+          cmake --build /tmp/citro2d/build
+          cmake --install /tmp/citro2d/build
 
       - name: Compile NetPass CIA
         run: |
