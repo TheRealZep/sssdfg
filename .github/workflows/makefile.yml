@@ -19,9 +19,10 @@ jobs:
 
       - name: Install system and devkitPro dependencies
         run: |
-          apt-get update && apt-get install -y ffmpeg python3 python3-pip git wget unzip cmake
+          apt-get update && apt-get install -y ffmpeg python3 python3-pip git wget unzip cmake curl
           pip3 install --break-system-packages pyyaml requests budoux
-          dkp-pacman -Sy --noconfirm 3ds-dev 3ds-curl 3ds-opusfile
+          sed -i 's|^#XferCommand = /usr/bin/curl.*|XferCommand = /usr/bin/curl -A "dkp-pacman" -L -C - -f -o %o %u|' /etc/pacman.conf
+          dkp-pacman -Sy --noconfirm 3ds-curl 3ds-opusfile
 
       - name: Install makerom and bannertool
         run: |
