@@ -15,14 +15,19 @@ jobs:
         run: |
           git clone https://github.com/better-devils/netpass.git netpass
           cd netpass
-          git checkout 4eec3b2d14d5317b58eb37b35fd84f0011bde38d
           git submodule update --init --recursive
 
       - name: Remove flags
-        run: sed -i '/C2D_DrawRectSolid(400 - /d' netpass/source/scenes/settings.c netpass/source/scenes/misc_settings.c
+        run: |
+          sed -i '/C2D_DrawRectSolid(400 - /d' netpass/source/scenes/settings.c netpass/source/scenes/misc_settings.c
+          # Fail early if the upstream lines moved or were renamed
+          ! grep -q 'C2D_DrawRectSolid(400 - ' netpass/source/scenes/settings.c netpass/source/scenes/misc_settings.c
 
-      - name: Fix AM_GetDeviceId for newer libctru
-        run: sed -i 's/AM_GetDeviceId(0, &device_id)/AM_GetDeviceId(\&device_id)/g' netpass/source/curl-handler.c
+      - name: Fix AM_GetDeviceId for newer libctru (if still needed)
+        run: |
+          if grep -q 'AM_GetDeviceId(0, &device_id)' netpass/source/curl-handler.c; then
+            sed -i 's/AM_GetDeviceId(0, &device_id)/AM_GetDeviceId(\&device_id)/g' netpass/source/curl-handler.c
+          fi
 
       - name: Add missing Python package
         run: pip install --target netpass/pydeps budoux
