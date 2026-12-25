@@ -1,55 +1,34 @@
-name: Build NetPass CIA
+name: Build NetPass
 
 on:
   push:
-    branches: [ "main" ]
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   build:
     runs-on: ubuntu-latest
-    container:
-      image: devkitpro/devkitarm:latest
-
     steps:
-      - name: Checkout repository with submodules
+      - name: Get your files
         uses: actions/checkout@v4
         with:
-          submodules: recursive
+          path: mine
 
-      - name: Install system and devkitPro dependencies
+      - name: Download NetPass
+        run: git clone --recurse-submodules https://gitlab.com/3ds-netpass/netpass.git netpass
+
+      - name: Use your flag-free screens
+        run: cp mine/source/scenes/settings.c mine/source/scenes/misc_settings.c netpass/source/scenes/
+
+      - name: Build
         run: |
-          apt-get update && apt-get install -y ffmpeg python3 python3-pip git wget unzip cmake curl jq gh g++
-          pip3 install --break-system-packages pyyaml requests budoux
-          PACMAN_CONF=$(find / -name "pacman.conf" 2>/dev/null | head -n 1)
-          echo 'XferCommand = /usr/bin/curl -A "dkp-pacman" -L -C - -f -o %o %u' >> "$PACMAN_CONF"
-          dkp-pacman -Sy --noconfirm 3ds-curl 3ds-opusfile
+          mkdir output
+          docker run --rm -u $(id -u):$(id -g) -v "$PWD/netpass:/build/source" -v "$PWD/output:/output" ghcr.io/introkun/netpass-builder:latest cia
 
-      - name: Install makerom and bannertool
-        run: |
-          curl -fSL -o makerom.zip https://github.com/3DSGuy/Project_CTR/releases/download/makerom-v0.19.0/makerom-v0.19.0-ubuntu_x86_64.zip
-          unzip -o -q makerom.zip -d /opt/devkitpro/tools/bin/
-          chmod +x /opt/devkitpro/tools/bin/makerom
-
-          git clone --recursive --branch 1.2.3 https://github.com/carstene1ns/3ds-bannertool.git /tmp/bt
-          sed -i 's/VERSION 3.28/VERSION 3.25/' /tmp/bt/CMakeLists.txt
-          cmake -S /tmp/bt -B /tmp/bt/build -DCMAKE_BUILD_TYPE=Release
-          cmake --build /tmp/bt/build
-          install -m 755 /tmp/bt/build/bannertool /opt/devkitpro/tools/bin/bannertool
-
-      - name: Build modified Citro2D
-        run: |
-          git clone --recursive --branch soru/better-line-break https://github.com/Sorunome/citro2d.git /tmp/citro2d
-          cmake -S /tmp/citro2d -B /tmp/citro2d/build -DCMAKE_TOOLCHAIN_FILE=/opt/devkitpro/cmake/3DS.cmake -DCMAKE_BUILD_TYPE=Release
-          cmake --build /tmp/citro2d/build
-          cmake --install /tmp/citro2d/build
-
-      - name: Compile NetPass CIA
-        run: |
-          make all
-
-      - name: Upload CIA Artifact
+      - name: Upload CIA
         uses: actions/upload-artifact@v4
         with:
           name: netpass-cia
-          path: out/netpass.cia
+          path: output/*.cia
