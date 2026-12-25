@@ -1,12 +1,52 @@
-      - name: Install makerom and bannertool
-        shell: bash
-        run: |
-          set -euo pipefail
+name: Build NetPass CIA
 
+on:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: devkitpro/devkitarm:latest
+
+    steps:
+      - name: Checkout repository with submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install system and devkitPro dependencies
+        run: |
+          apt-get update && apt-get install -y ffmpeg python3 python3-pip git wget unzip cmake curl jq gh
+          pip3 install --break-system-packages pyyaml requests budoux
+          PACMAN_CONF=$(find / -name "pacman.conf" 2>/dev/null | head -n 1)
+          echo 'XferCommand = /usr/bin/curl -A "dkp-pacman" -L -C - -f -o %o %u' >> "$PACMAN_CONF"
+          dkp-pacman -Sy --noconfirm 3ds-curl 3ds-opusfile
+
+      - name: Install makerom and bannertool
+        run: |
           curl -fSL -o makerom.zip https://github.com/3DSGuy/Project_CTR/releases/download/makerom-v0.19.0/makerom-v0.19.0-ubuntu_x86_64.zip
-          unzip -o makerom.zip makerom
-          install -m 755 makerom /usr/local/bin/makerom
+          unzip -o -q makerom.zip -d /opt/devkitpro/tools/bin/
+          chmod +x /opt/devkitpro/tools/bin/makerom
 
           curl -fSL -o bannertool.tar.gz https://github.com/carstene1ns/3ds-bannertool/releases/download/1.2.3/bannertool-1.2.3-linux.tar.gz
           tar -xzf bannertool.tar.gz
-          install -m 755 bannertool-1.2.3-linux/bannertool /usr/local/bin/bannertool
+          install -m 755 bannertool-1.2.3-linux/bannertool /opt/devkitpro/tools/bin/bannertool
+
+      - name: Build modified Citro2D
+        run: |
+          CITRO2D_URL=$(grep -oE 'https://[^ )"]+citro2d[^ )"]*' README.md | head -n 1)
+          git clone --recursive "$CITRO2D_URL" /tmp/citro2d
+          make -C /tmp/citro2d install
+
+      - name: Compile NetPass CIA
+        run: |
+          make all
+
+      - name: Upload CIA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: netpass-cia
+          path: out/netpass.cia
