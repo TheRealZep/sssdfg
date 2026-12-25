@@ -8,21 +8,43 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    container:
+      image: devkitpro/devkitarm:latest
+
     steps:
       - name: Checkout repository with submodules
         uses: actions/checkout@v4
         with:
           submodules: recursive
 
-      - name: Build NetPass using repository Dockerfile
+      - name: Install system and devkitPro dependencies
         run: |
-          docker build -t netpass-builder .
-          docker create --name netpass-temp netpass-builder
-          mkdir -p out
-          docker cp netpass-temp:/app/out/. ./out/ || docker cp netpass-temp:/netpass/out/. ./out/ || true
+          apt-get update && apt-get install -y ffmpeg python3 python3-pip git wget unzip cmake
+          pip3 install --break-system-packages pyyaml requests budoux
+          dkp-pacman -Sy --noconfirm 3ds-dev 3ds-curl 3ds-opusfile
+
+      - name: Install makerom and bannertool
+        run: |
+          wget -q https://github.com
+          unzip -q makerom-v0.18.4-ubuntu_x86_64.zip -d /opt/devkitpro/tools/bin/
+          chmod +x /opt/devkitpro/tools/bin/makerom
+
+          wget -q https://github.com
+          unzip -q bannertool.zip
+          cp linux-x86_64/bannertool /opt/devkitpro/tools/bin/
+          chmod +x /opt/devkitpro/tools/bin/bannertool
+
+      - name: Build modified Citro2D
+        run: |
+          git clone --recursive https://gitlab.com /tmp/citro2d
+          make -C /tmp/citro2d install
+
+      - name: Compile NetPass CIA
+        run: |
+          make all
 
       - name: Upload CIA Artifact
         uses: actions/upload-artifact@v4
         with:
           name: netpass-cia
-          path: out/*.cia
+          path: out/netpass.cia
