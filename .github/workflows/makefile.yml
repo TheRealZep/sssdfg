@@ -15,22 +15,37 @@ jobs:
         run: |
           git clone https://github.com/better-devils/netpass.git netpass
           cd netpass
-          git checkout 4eec3b2d14d5317b58eb37b35fd84f0011bde38d
+          git checkout v2.1.4
           git submodule update --init --recursive
+          echo "--- .gitmodules ---"
+          cat .gitmodules
 
       - name: Remove flags
         run: sed -i '/C2D_DrawRectSolid(400 - /d' netpass/source/scenes/settings.c netpass/source/scenes/misc_settings.c
 
-      - name: Fix AM_GetDeviceId for newer libctru
-        run: sed -i 's/AM_GetDeviceId(0, &device_id)/AM_GetDeviceId(\&device_id)/g' netpass/source/curl-handler.c
-
       - name: Add missing Python package
         run: pip install --target netpass/pydeps budoux
 
-      - name: Build
+      - name: Build libeedle and NetPass
         run: |
           mkdir output
-          docker run --rm -e PYTHONPATH=/build/source/pydeps -u $(id -u):$(id -g) -v "$PWD/netpass:/build/source" -v "$PWD/output:/output" ghcr.io/introkun/netpass-builder:latest cia
+          docker run --rm \
+            -e PYTHONPATH=/build/source/pydeps \
+            -v "$PWD/netpass:/build/source" \
+            -v "$PWD/output:/output" \
+            ghcr.io/introkun/netpass-builder:latest \
+            sh -c '
+              set -e
+              EEDLE_DIR=$(find /build/source -maxdepth 3 -iname "*eedle*" -type d | head -n 1)
+              if [ -n "$EEDLE_DIR" ] && [ -f "$EEDLE_DIR/Makefile" ]; then
+                make -C "$EEDLE_DIR" && make -C "$EEDLE_DIR" install
+              else
+                echo "Could not find libeedle Makefile inside /build/source"
+                exit 1
+              fi
+              make -C /build/source cia
+              cp /build/source/out/netpass.cia /output/netpass.cia
+            '
 
       - name: Upload CIA
         uses: actions/upload-artifact@v4
