@@ -11,16 +11,15 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Get your files
-        uses: actions/checkout@v4
-        with:
-          path: mine
-
       - name: Download NetPass
-        run: git clone --recurse-submodules https://gitlab.com/3ds-netpass/netpass.git netpass
+        run: |
+          git clone https://github.com/better-devils/netpass.git netpass
+          cd netpass
+          git checkout 4eec3b2d14d5317b58eb37b35fd84f0011bde38d
+          git submodule update --init --recursive
 
-      - name: Use your flag-free screens
-        run: cp mine/source/scenes/settings.c mine/source/scenes/misc_settings.c netpass/source/scenes/
+      - name: Remove flags
+        run: sed -i '/C2D_DrawRectSolid(400 - /d' netpass/source/scenes/settings.c netpass/source/scenes/misc_settings.c
 
       - name: Add missing Python package
         run: pip install --target netpass/pydeps budoux
