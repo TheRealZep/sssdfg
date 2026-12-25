@@ -19,21 +19,21 @@ jobs:
 
       - name: Install system and devkitPro dependencies
         run: |
-          apt-get update && apt-get install -y ffmpeg python3 python3-pip git wget unzip cmake curl jq
+          apt-get update && apt-get install -y ffmpeg python3 python3-pip git wget unzip cmake curl jq gh
           pip3 install --break-system-packages pyyaml requests budoux
           PACMAN_CONF=$(find / -name "pacman.conf" 2>/dev/null | head -n 1)
           echo 'XferCommand = /usr/bin/curl -A "dkp-pacman" -L -C - -f -o %o %u' >> "$PACMAN_CONF"
           dkp-pacman -Sy --noconfirm 3ds-curl 3ds-opusfile
 
       - name: Install makerom and bannertool
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          MAKEROM_URL=$(curl -s https://github.com | jq -r '[.[].assets[] | select(.name | test("makerom.*ubuntu.*x86_64.*\\.zip$"))][0].browser_download_url')
-          wget -q "$MAKEROM_URL" -O makerom.zip
+          gh release download -R 3DSGuy/Project_CTR -p "*makerom*ubuntu*x86_64*.zip" -O makerom.zip
           unzip -q makerom.zip -d /opt/devkitpro/tools/bin/
           chmod +x /opt/devkitpro/tools/bin/makerom
 
-          BANNERTOOL_URL=$(curl -s https://github.com | jq -r '.assets[] | select(.name == "bannertool.zip") | .browser_download_url')
-          wget -q "$BANNERTOOL_URL" -O bannertool.zip
+          gh release download -R Steveice10/bannertool -p "bannertool.zip" -O bannertool.zip
           unzip -q bannertool.zip
           cp linux-x86_64/bannertool /opt/devkitpro/tools/bin/
           chmod +x /opt/devkitpro/tools/bin/bannertool
