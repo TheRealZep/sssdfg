@@ -19,25 +19,29 @@ jobs:
 
       - name: Install system and devkitPro dependencies
         run: |
-          apt-get update && apt-get install -y ffmpeg python3 python3-pip git wget unzip cmake curl
+          apt-get update && apt-get install -y ffmpeg python3 python3-pip git wget unzip cmake curl jq
           pip3 install --break-system-packages pyyaml requests budoux
-          sed -i 's|^#XferCommand = /usr/bin/curl.*|XferCommand = /usr/bin/curl -A "dkp-pacman" -L -C - -f -o %o %u|' /etc/pacman.conf
+          PACMAN_CONF=$(find / -name "pacman.conf" 2>/dev/null | head -n 1)
+          echo 'XferCommand = /usr/bin/curl -A "dkp-pacman" -L -C - -f -o %o %u' >> "$PACMAN_CONF"
           dkp-pacman -Sy --noconfirm 3ds-curl 3ds-opusfile
 
       - name: Install makerom and bannertool
         run: |
-          wget -q https://github.com
-          unzip -q makerom-v0.18.4-ubuntu_x86_64.zip -d /opt/devkitpro/tools/bin/
+          MAKEROM_URL=$(curl -s https://github.com | jq -r '[.[].assets[] | select(.name | test("makerom.*ubuntu.*x86_64.*\\.zip$"))][0].browser_download_url')
+          wget -q "$MAKEROM_URL" -O makerom.zip
+          unzip -q makerom.zip -d /opt/devkitpro/tools/bin/
           chmod +x /opt/devkitpro/tools/bin/makerom
 
-          wget -q https://github.com
+          BANNERTOOL_URL=$(curl -s https://github.com | jq -r '.assets[] | select(.name == "bannertool.zip") | .browser_download_url')
+          wget -q "$BANNERTOOL_URL" -O bannertool.zip
           unzip -q bannertool.zip
           cp linux-x86_64/bannertool /opt/devkitpro/tools/bin/
           chmod +x /opt/devkitpro/tools/bin/bannertool
 
       - name: Build modified Citro2D
         run: |
-          git clone --recursive https://gitlab.com /tmp/citro2d
+          CITRO2D_URL=$(grep -oE 'https://[^ )"]+citro2d[^ )"]*' README.md | head -n 1)
+          git clone --recursive "$CITRO2D_URL" /tmp/citro2d
           make -C /tmp/citro2d install
 
       - name: Compile NetPass CIA
