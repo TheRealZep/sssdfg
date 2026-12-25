@@ -21,6 +21,9 @@ jobs:
       - name: Remove flags
         run: sed -i '/C2D_DrawRectSolid(400 - /d' netpass/source/scenes/settings.c netpass/source/scenes/misc_settings.c
 
+      - name: Fix AM_GetDeviceId for newer libctru
+        run: sed -i 's/AM_GetDeviceId(0, &device_id)/AM_GetDeviceId(\&device_id)/g' netpass/source/curl-handler.c
+
       - name: Add missing Python package
         run: pip install --target netpass/pydeps budoux
 
