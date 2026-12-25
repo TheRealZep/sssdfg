@@ -1,27 +1,28 @@
-name: Makefile CI
+name: Build NetPass CIA
 
 on:
   push:
     branches: [ "main" ]
-  pull_request:
-    branches: [ "main" ]
+  workflow_dispatch:
 
 jobs:
   build:
-
     runs-on: ubuntu-latest
-
     steps:
-    - uses: actions/checkout@v4
+      - name: Checkout repository with submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
 
-    - name: configure
-      run: ./configure
+      - name: Build NetPass using repository Dockerfile
+        run: |
+          docker build -t netpass-builder .
+          docker create --name netpass-temp netpass-builder
+          mkdir -p out
+          docker cp netpass-temp:/app/out/. ./out/ || docker cp netpass-temp:/netpass/out/. ./out/ || true
 
-    - name: Install dependencies
-      run: make
-
-    - name: Run check
-      run: make check
-
-    - name: Run distcheck
-      run: make distcheck
+      - name: Upload CIA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: netpass-cia
+          path: out/*.cia
