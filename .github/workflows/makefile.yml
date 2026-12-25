@@ -22,10 +22,13 @@ jobs:
       - name: Use your flag-free screens
         run: cp mine/source/scenes/settings.c mine/source/scenes/misc_settings.c netpass/source/scenes/
 
+      - name: Add missing Python package
+        run: pip install --target netpass/pydeps budoux
+
       - name: Build
         run: |
           mkdir output
-          docker run --rm -u $(id -u):$(id -g) -v "$PWD/netpass:/build/source" -v "$PWD/output:/output" ghcr.io/introkun/netpass-builder:latest cia
+          docker run --rm -e PYTHONPATH=/build/source/pydeps -u $(id -u):$(id -g) -v "$PWD/netpass:/build/source" -v "$PWD/output:/output" ghcr.io/introkun/netpass-builder:latest cia
 
       - name: Upload CIA
         uses: actions/upload-artifact@v4
