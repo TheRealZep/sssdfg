@@ -19,7 +19,7 @@ jobs:
 
       - name: Install system and devkitPro dependencies
         run: |
-          apt-get update && apt-get install -y ffmpeg python3 python3-pip git wget unzip cmake curl jq gh
+          apt-get update && apt-get install -y ffmpeg python3 python3-pip git wget unzip cmake curl jq gh g++
           pip3 install --break-system-packages pyyaml requests budoux
           PACMAN_CONF=$(find / -name "pacman.conf" 2>/dev/null | head -n 1)
           echo 'XferCommand = /usr/bin/curl -A "dkp-pacman" -L -C - -f -o %o %u' >> "$PACMAN_CONF"
@@ -31,9 +31,11 @@ jobs:
           unzip -o -q makerom.zip -d /opt/devkitpro/tools/bin/
           chmod +x /opt/devkitpro/tools/bin/makerom
 
-          curl -fSL -o bannertool.tar.gz https://github.com/carstene1ns/3ds-bannertool/releases/download/1.2.3/bannertool-1.2.3-linux.tar.gz
-          tar -xzf bannertool.tar.gz
-          install -m 755 bannertool-1.2.3-linux/bannertool /opt/devkitpro/tools/bin/bannertool
+          git clone --recursive --branch 1.2.3 https://github.com/carstene1ns/3ds-bannertool.git /tmp/bt
+          sed -i 's/VERSION 3.28/VERSION 3.25/' /tmp/bt/CMakeLists.txt
+          cmake -S /tmp/bt -B /tmp/bt/build -DCMAKE_BUILD_TYPE=Release
+          cmake --build /tmp/bt/build
+          install -m 755 /tmp/bt/build/bannertool /opt/devkitpro/tools/bin/bannertool
 
       - name: Build modified Citro2D
         run: |
