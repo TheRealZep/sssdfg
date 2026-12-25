@@ -15,6 +15,7 @@ jobs:
         run: |
           git clone https://github.com/better-devils/netpass.git netpass
           cd netpass
+          git checkout v2.1.4
           git submodule update --init --recursive
 
       - name: Remove flags
