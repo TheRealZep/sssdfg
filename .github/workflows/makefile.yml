@@ -67,10 +67,9 @@ jobs:
         run: |
           pip install -q pyyaml
           python3 - <<'PY'
-          import glob, os, re, yaml
+          import glob, re, yaml
 
-          # Matches C printf-style placeholders so we never turn %d into %gassy
-          PLACEHOLDER_RE = re.compile(r'(%[-+0-9# .]*[diouxXeEfFgGaAcspn%])')
+          PLACEHOLDER_RE = re.compile(r'(%[-+0-9# .]*[diouxXeEfFgGaAcspn%]|\{[^}]+\})')
           WORD_RE = re.compile(r'\b[A-Za-z]+\b')
 
           def rewrite_text(s):
@@ -79,6 +78,7 @@ jobs:
               parts = PLACEHOLDER_RE.split(s)
               out = []
               first_word_seen = False
+
               for part in parts:
                   if PLACEHOLDER_RE.fullmatch(part):
                       out.append(part)
@@ -95,7 +95,6 @@ jobs:
                           return 'Gassy'
                       return 'gassy'
 
-                  # Reset capitalization per line
                   sublines = part.split('\n')
                   rebuilt = []
                   for i, line in enumerate(sublines):
@@ -104,6 +103,7 @@ jobs:
                           rebuilt.append('\n')
                       rebuilt.append(WORD_RE.sub(repl, line))
                   out.append(''.join(rebuilt))
+
               return ''.join(out)
 
           def walk(obj):
@@ -115,9 +115,9 @@ jobs:
                   return rewrite_text(obj)
               return obj
 
-          files = sorted(glob.glob('netpass/i18n/*.yaml') + glob.glob('netpass/i18n/*.yml'))
+          files = sorted(glob.glob('netpass/locale/*.yaml'))
           if not files:
-              raise SystemExit('No translation YAML files found in netpass/i18n/')
+              raise SystemExit('No translation YAML files found in netpass/locale/')
 
           for path in files:
               with open(path, 'r', encoding='utf-8') as f:
@@ -127,7 +127,6 @@ jobs:
                   yaml.safe_dump(data, f, allow_unicode=True, sort_keys=False)
               print(f'Rewrote translations: {path}')
           PY
-
       - name: Add missing Python package
         run: pip install --target netpass/pydeps budoux
 
