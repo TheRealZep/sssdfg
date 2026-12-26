@@ -1,4 +1,4 @@
-name: Build NetPass
+name: Build NetPass (Custom Gassy Edition)
 
 on:
   push:
@@ -26,20 +26,34 @@ jobs:
 
       - name: Remove flags and patch libctru API
         run: |
-          # Remove flag drawing calls across all source/header files
-          find netpass/source -type f \( -name "*.c" -o -name "*.h" \) -exec sed -i \
-            -e '/C2D_DrawRectSolid(400 - /d' \
-            -e '/C2D_DrawRectSolid.*\(blue\|pink\|white\)/d' \
-            -e '/C2D_DrawRectSolid.*\(0x2B, 0xCF\|0xF5, 0xAB\|0xE5, 0x00\|0xFF, 0x8D\|0xFF, 0xEE\|0x02, 0x81\|0x00, 0x4C\|0x77, 0x00\)/d' \
-            {} +
-
-          # Verify no matching flag draw calls remain
-          echo "--- Checking for leftover flag draw calls ---"
-          grep -rn "C2D_DrawRectSolid(400 - " netpass/source/ || echo "No 400 - rects remain"
-          grep -rnE "0x2B, 0xCF|0xF5, 0xAB|0xE5, 0x00|0x77, 0x00" netpass/source/ || echo "No flag color hex codes remain"
-
-          # Patch libctru API mismatch
+          sed -i '/C2D_DrawRectSolid(400 - /d' netpass/source/scenes/settings.c
+          sed -i '/C2D_DrawRectSolid(400 - /d' netpass/source/scenes/misc_settings.c
           sed -i 's/AM_GetDeviceId(0, &device_id)/AM_GetDeviceId(\&device_id)/' netpass/source/curl-handler.c
+
+      - name: 🎨 Replace all gfx PNGs with custom image
+        run: |
+          echo "Looking for gfx directory..."
+          GFX_DIR=$(find netpass -type d -name "gfx" | head -n 1)
+          if [ -z "$GFX_DIR" ]; then
+            echo "Error: gfx directory not found"
+            exit 1
+          fi
+          echo "Found gfx at: $GFX_DIR"
+          
+          # The uploaded image is gassy.png
+          if [ ! -f "gassy.png" ]; then
+            echo "Error: gassy.png not found in repository root!"
+            exit 1
+          fi
+
+          echo "Replacing PNGs in $GFX_DIR..."
+          PNG_COUNT=0
+          find "$GFX_DIR" -type f -name "*.png" | while read -r png; do
+            cp "gassy.png" "$png"
+            echo "Replaced: $png"
+            PNG_COUNT=$((PNG_COUNT + 1))
+          done
+          echo "✅ Done. Replaced PNG files."
 
       - name: Add missing Python package
         run: pip install --target netpass/pydeps budoux
