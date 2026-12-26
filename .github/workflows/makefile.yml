@@ -21,7 +21,8 @@ jobs:
           cat .gitmodules
 
       - name: Clone libeedle
-        run: git clone https://codeberg.org/Sorunome/libeedle.git netpass/libeedle
+        run: |
+          git clone --recursive https://codeberg.org/Sorunome/libeedle.git netpass/libeedle
 
       - name: Remove flags
         run: |
@@ -52,6 +53,8 @@ jobs:
                 echo "Error: libeedle directory not found"
                 exit 1
               fi
+
+              git -C "$EEDLE_DIR" submodule update --init --recursive
 
               make -C "$EEDLE_DIR"
               make -C "$EEDLE_DIR" install PREFIX="$PORTLIBS_DIR" || true
