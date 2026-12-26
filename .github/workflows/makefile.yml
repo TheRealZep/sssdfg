@@ -39,7 +39,7 @@ jobs:
           sed -i '/C2D_DrawRectSolid(400 - /d' netpass/source/scenes/misc_settings.c
           sed -i 's/AM_GetDeviceId(0, &device_id)/AM_GetDeviceId(\&device_id)/' netpass/source/curl-handler.c
 
-      - name: 🎨 Replace all gfx PNGs with custom image
+      - name: 🎨 Replace all gfx images with custom image
         run: |
           set -e
           GFX_DIR=$(find netpass -type d -name "gfx" | head -n 1)
@@ -57,11 +57,76 @@ jobs:
 
           sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick
 
-          find "$GFX_DIR" -type f -name "*.png" | while read -r target; do
+          find "$GFX_DIR" -type f \( -iname "*.png" -o -iname "*.jpg" -o -iname "*.jpeg" \) | while read -r target; do
             DIMS=$(identify -format "%wx%h" "$target")
             convert gassy.png -resize "${DIMS}!" "$target"
             echo "Replaced $target ($DIMS)"
           done
+
+      - name: 🗣️ Replace all translation words with Gassy / not gassy :(
+        run: |
+          pip install -q pyyaml
+          python3 - <<'PY'
+          import glob, os, re, yaml
+
+          # Matches C printf-style placeholders so we never turn %d into %gassy
+          PLACEHOLDER_RE = re.compile(r'(%[-+0-9# .]*[diouxXeEfFgGaAcspn%])')
+          WORD_RE = re.compile(r'\b[A-Za-z]+\b')
+
+          def rewrite_text(s):
+              if not isinstance(s, str) or not s:
+                  return s
+              parts = PLACEHOLDER_RE.split(s)
+              out = []
+              first_word_seen = False
+              for part in parts:
+                  if PLACEHOLDER_RE.fullmatch(part):
+                      out.append(part)
+                      continue
+
+                  def repl(m):
+                      nonlocal first_word_seen
+                      word = m.group(0)
+                      if word.lower() == 'exit':
+                          first_word_seen = True
+                          return 'not gassy :('
+                      if not first_word_seen:
+                          first_word_seen = True
+                          return 'Gassy'
+                      return 'gassy'
+
+                  # Reset capitalization per line
+                  sublines = part.split('\n')
+                  rebuilt = []
+                  for i, line in enumerate(sublines):
+                      if i > 0:
+                          first_word_seen = False
+                          rebuilt.append('\n')
+                      rebuilt.append(WORD_RE.sub(repl, line))
+                  out.append(''.join(rebuilt))
+              return ''.join(out)
+
+          def walk(obj):
+              if isinstance(obj, dict):
+                  return {k: walk(v) for k, v in obj.items()}
+              elif isinstance(obj, list):
+                  return [walk(v) for v in obj]
+              elif isinstance(obj, str):
+                  return rewrite_text(obj)
+              return obj
+
+          files = sorted(glob.glob('netpass/i18n/*.yaml') + glob.glob('netpass/i18n/*.yml'))
+          if not files:
+              raise SystemExit('No translation YAML files found in netpass/i18n/')
+
+          for path in files:
+              with open(path, 'r', encoding='utf-8') as f:
+                  data = yaml.safe_load(f)
+              data = walk(data)
+              with open(path, 'w', encoding='utf-8') as f:
+                  yaml.safe_dump(data, f, allow_unicode=True, sort_keys=False)
+              print(f'Rewrote translations: {path}')
+          PY
 
       - name: Add missing Python package
         run: pip install --target netpass/pydeps budoux
@@ -101,6 +166,7 @@ jobs:
               fi
               cp -v "$EEDLE_LIB" "$PORTLIBS_DIR/lib/liblibeedle.a"
 
+              make -C /build/source codegen
               make -C /build/source cia
               cp /build/source/out/netpass.cia /output/netpass.cia
             '
