@@ -57,23 +57,16 @@ jobs:
               git -C "$EEDLE_DIR" submodule update --init --recursive
 
               make -C "$EEDLE_DIR"
-              make -C "$EEDLE_DIR" install PREFIX="$PORTLIBS_DIR" || true
 
-              find "$EEDLE_DIR" -name "libeedle.h" -exec cp -v {} "$PORTLIBS_DIR/include/" \;
-              find "$EEDLE_DIR" -name "libeedle.a" -exec cp -v {} "$PORTLIBS_DIR/lib/" \;
+              cp -rv "$EEDLE_DIR/include/"* "$PORTLIBS_DIR/include/"
 
-              if [ ! -f "$PORTLIBS_DIR/include/libeedle.h" ] || [ ! -f "$PORTLIBS_DIR/lib/libeedle.a" ]; then
-                echo "Error: libeedle files were not built/found"
-                find "$EEDLE_DIR" -maxdepth 4 -ls
+              EEDLE_LIB=$(find "$EEDLE_DIR" -name "liblibeedle.a" -o -name "libeedle.a" | head -n 1)
+              if [ -z "$EEDLE_LIB" ]; then
+                echo "Error: libeedle archive not found"
                 exit 1
               fi
+              cp -v "$EEDLE_LIB" "$PORTLIBS_DIR/lib/liblibeedle.a"
 
               make -C /build/source cia
               cp /build/source/out/netpass.cia /output/netpass.cia
             '
-
-      - name: Upload CIA
-        uses: actions/upload-artifact@v4
-        with:
-          name: netpass-cia
-          path: output/*.cia
