@@ -10,7 +10,11 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
+      - name: Checkout repo (gets gassy.png)
+        uses: actions/checkout@v4
+
       - name: Download NetPass
         run: |
           git clone https://github.com/better-devils/netpass.git netpass
@@ -21,8 +25,13 @@ jobs:
           cat .gitmodules
 
       - name: Clone libeedle
+        timeout-minutes: 8
         run: |
-          git clone --recursive https://codeberg.org/Sorunome/libeedle.git netpass/libeedle
+          set -e
+          git config --global url."https://github.com/".insteadOf "git@github.com:"
+          git config --global url."https://codeberg.org/".insteadOf "git@codeberg.org:"
+          git clone https://codeberg.org/Sorunome/libeedle.git netpass/libeedle
+          git -C netpass/libeedle submodule update --init --recursive
 
       - name: Remove flags and patch libctru API
         run: |
@@ -32,28 +41,27 @@ jobs:
 
       - name: 🎨 Replace all gfx PNGs with custom image
         run: |
-          echo "Looking for gfx directory..."
+          set -e
           GFX_DIR=$(find netpass -type d -name "gfx" | head -n 1)
           if [ -z "$GFX_DIR" ]; then
             echo "Error: gfx directory not found"
             exit 1
           fi
           echo "Found gfx at: $GFX_DIR"
-          
-          # The uploaded image is gassy.png
+
           if [ ! -f "gassy.png" ]; then
-            echo "Error: gassy.png not found in repository root!"
+            echo "Error: gassy.png still not found in $PWD"
+            ls -la
             exit 1
           fi
 
-          echo "Replacing PNGs in $GFX_DIR..."
-          PNG_COUNT=0
-          find "$GFX_DIR" -type f -name "*.png" | while read -r png; do
-            cp "gassy.png" "$png"
-            echo "Replaced: $png"
-            PNG_COUNT=$((PNG_COUNT + 1))
+          sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick
+
+          find "$GFX_DIR" -type f -name "*.png" | while read -r target; do
+            DIMS=$(identify -format "%wx%h" "$target")
+            convert gassy.png -resize "${DIMS}!" "$target"
+            echo "Replaced $target ($DIMS)"
           done
-          echo "✅ Done. Replaced PNG files."
 
       - name: Add missing Python package
         run: pip install --target netpass/pydeps budoux
