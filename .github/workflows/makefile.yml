@@ -24,7 +24,9 @@ jobs:
         run: git clone https://codeberg.org/Sorunome/libeedle.git netpass/libeedle
 
       - name: Remove flags
-        run: sed -i '/C2D_DrawRectSolid(400 - /d' netpass/source/scenes/settings.c netpass/source/scenes/misc_settings.c
+        run: |
+          sed -i '/C2D_DrawRectSolid(400 - /d' netpass/source/scenes/settings.c
+          sed -i '/C2D_DrawRectSolid(400 - /d' netpass/source/scenes/misc_settings.c
 
       - name: Add missing Python package
         run: pip install --target netpass/pydeps budoux
@@ -40,13 +42,29 @@ jobs:
             ghcr.io/introkun/netpass-builder:latest \
             -c '
               set -e
+              git config --global --add safe.directory "*"
+
+              PORTLIBS_DIR="${PORTLIBS:-/opt/devkitpro/portlibs/3ds}"
+              mkdir -p "$PORTLIBS_DIR/include" "$PORTLIBS_DIR/lib"
+
               EEDLE_DIR=$(find /build/source -maxdepth 3 -iname "*eedle*" -type d | head -n 1)
-              if [ -n "$EEDLE_DIR" ] && [ -f "$EEDLE_DIR/Makefile" ]; then
-                make -C "$EEDLE_DIR" && make -C "$EEDLE_DIR" install
-              else
-                echo "Could not find libeedle Makefile inside /build/source"
+              if [ -z "$EEDLE_DIR" ]; then
+                echo "Error: libeedle directory not found"
                 exit 1
               fi
+
+              make -C "$EEDLE_DIR"
+              make -C "$EEDLE_DIR" install PREFIX="$PORTLIBS_DIR" || true
+
+              find "$EEDLE_DIR" -name "libeedle.h" -exec cp -v {} "$PORTLIBS_DIR/include/" \;
+              find "$EEDLE_DIR" -name "libeedle.a" -exec cp -v {} "$PORTLIBS_DIR/lib/" \;
+
+              if [ ! -f "$PORTLIBS_DIR/include/libeedle.h" ] || [ ! -f "$PORTLIBS_DIR/lib/libeedle.a" ]; then
+                echo "Error: libeedle files were not built/found"
+                find "$EEDLE_DIR" -maxdepth 4 -ls
+                exit 1
+              fi
+
               make -C /build/source cia
               cp /build/source/out/netpass.cia /output/netpass.cia
             '
