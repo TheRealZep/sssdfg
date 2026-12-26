@@ -165,7 +165,7 @@ jobs:
               fi
               cp -v "$EEDLE_LIB" "$PORTLIBS_DIR/lib/liblibeedle.a"
 
-              make -C /build/source codegen
+              cd /build/source && python3 codegen.py
               make -C /build/source cia
               cp /build/source/out/netpass.cia /output/netpass.cia
             '
