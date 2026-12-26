@@ -24,10 +24,11 @@ jobs:
         run: |
           git clone --recursive https://codeberg.org/Sorunome/libeedle.git netpass/libeedle
 
-      - name: Remove flags
+      - name: Remove flags and patch libctru API
         run: |
           sed -i '/C2D_DrawRectSolid(400 - /d' netpass/source/scenes/settings.c
           sed -i '/C2D_DrawRectSolid(400 - /d' netpass/source/scenes/misc_settings.c
+          sed -i 's/AM_GetDeviceId(0, &device_id)/AM_GetDeviceId(\&device_id)/' netpass/source/curl-handler.c
 
       - name: Add missing Python package
         run: pip install --target netpass/pydeps budoux
@@ -70,3 +71,9 @@ jobs:
               make -C /build/source cia
               cp /build/source/out/netpass.cia /output/netpass.cia
             '
+
+      - name: Upload CIA
+        uses: actions/upload-artifact@v4
+        with:
+          name: netpass-cia
+          path: output/*.cia
